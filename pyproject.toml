@@ -1,0 +1,32 @@
+[project]
+name = "vinyl-dash"
+version = "0.1.0"
+description = "Petru-style LED strip: album cover + visualiser in the album's colours"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+  "numpy",    # FFT and band maths
+  "Pillow",   # frames, cover thumbnails, palette extraction
+]
+
+[project.optional-dependencies]
+laptop = [
+  "sounddevice",        # laptop microphone input (bundles PortAudio on macOS/Windows)
+  "RGBMatrixEmulator",  # browser emulator with the same API as the Pi's rgbmatrix (unofficial)
+]
+id = [
+  "shazamio",           # song recognition; UNOFFICIAL reverse-engineered Shazam client, may break
+]
+dev = ["pytest"]
+# Pi: rgbmatrix is built from source (hzeller/rpi-rgb-led-matrix); capture uses `arecord`.
+
+[project.scripts]
+vinyl = "vinyl.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["vinyl"]

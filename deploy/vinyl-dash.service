@@ -1,0 +1,19 @@
+# Starts vinyl-dash when the Pi boots. See docs/BUILD.md, step 7.
+# Change /home/pi/vinyl-dash to your folder, and the alsa: name to your sound card.
+[Unit]
+Description=vinyl-dash LED strip
+Wants=network-online.target
+After=network-online.target sound.target
+
+[Service]
+# The panel driver needs root for steady timing.
+User=root
+WorkingDirectory=/home/pi/vinyl-dash
+ExecStart=/home/pi/vinyl-dash/.venv/bin/vinyl run --source alsa:plughw:CARD=CODEC --display matrix --brightness 40 --auto-id
+# Ctrl-C rather than a hard stop, so the panels are cleared.
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

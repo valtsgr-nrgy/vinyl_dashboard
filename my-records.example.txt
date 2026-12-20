@@ -1,0 +1,8 @@
+# Records you own, one per line: "Artist - Album" (the album is optional).
+# Copy this file to my-records.txt and edit it: cp my-records.example.txt my-records.txt
+#
+# One matching clip is enough for artists listed here; everyone else needs two.
+# List live albums and best-ofs with their album name, or the original studio album is shown instead.
+Fleetwood Mac - Rumours
+Nirvana - MTV Unplugged in New York
+Madvillain
