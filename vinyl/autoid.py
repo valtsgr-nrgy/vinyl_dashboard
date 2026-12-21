@@ -66,8 +66,9 @@ def only_candidate(matches: list[Album | None]) -> Album | None:
     return hits[-1] if len({artist_key(m.artist) for m in hits}) == 1 else None
 
 
-def fetch_art(album: Album) -> Found:
-    """Download the cover (once; reused from data/covers/ afterwards) and build thumbnail + palette."""
+def fetch_art(album: Album, size: int = cover.THUMB) -> Found:
+    """Download the cover (once; reused from data/covers/ afterwards) and build thumbnail + palette.
+    size: thumbnail edge in pixels (32 for the strip, 64 for the stacked square)."""
     if not album.cover_url:
         return Found(album, None, None)
     path = DATA / "covers" / f"{album.slug}.jpg"
@@ -79,7 +80,7 @@ def fetch_art(album: Album) -> Found:
             src = cover.load(download_cover(album.cover_url, path))
     else:
         src = cover.load(download_cover(album.cover_url, path))
-    return Found(album, cover.thumbnail(src), palette.build(src))
+    return Found(album, cover.thumbnail(src, size), palette.build(src))
 
 
 class AutoID:

@@ -4,7 +4,7 @@ from vinyl.ident import artist_key
 
 def test_load_my_records(tmp_path):
     p = tmp_path / "my-records.txt"
-    p.write_text("# my shelf\n\nboygenius - the record\nThe Cranberries - Everybody Else Is Doing It\n"
+    p.write_text("# my shelf\n\nRadiohead - Kid A\nThe Cranberries - Everybody Else Is Doing It\n"
                  "Madvillain\nM83 - Hurry Up, We're Dreaming\n")
     owned = collection.load(p)
     assert owned[artist_key("Cranberries")] == ["Everybody Else Is Doing It"]

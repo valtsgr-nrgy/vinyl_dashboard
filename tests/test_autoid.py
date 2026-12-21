@@ -76,12 +76,12 @@ def test_agree_needs_two_of_the_same_artist():
 
 
 def test_two_agreeing_clips_swap_the_cover():
-    sh = FakeShazam(raw("boygenius", "Not Strong Enough", "the record"),
-                    raw("boygenius", "Satanist", "the record"))
+    sh = FakeShazam(raw("Radiohead", "Everything In Its Right Place", "Kid A"),
+                    raw("Radiohead", "Idioteque", "Kid A"))
     a = make(sh)
     assert play(a, 2, level=0) == []
     found = play(a, 30)
-    assert len(found) == 1 and found[0].album.title_line == "boygenius - the record"
+    assert len(found) == 1 and found[0].album.title_line == "Radiohead - Kid A"
     assert sh.calls == 2                       # stops sending clips once confirmed
     assert a.status.startswith("playing (floor")
 
@@ -242,7 +242,8 @@ def test_render_loop_shows_placeholder_when_side_unidentified():
         disp = Disp()
         app.run(Src(), disp, path, "Old - Record", 20, 0.5, Unknown())
     thumb = disp.frames[-1].crop((0, 0, 32, 32))
-    assert thumb.tobytes() == app.placeholder_thumb().tobytes()
+    from vinyl.frame import Style, _cover   # the cover is drawn dimmed so the bars lead
+    assert thumb.tobytes() == _cover(app.placeholder_thumb(), Style().cover_brightness).tobytes()
 
 
 def test_rate_limit_pauses_lookups_and_does_not_use_up_clips():
@@ -322,11 +323,11 @@ def test_rate_limit_is_persisted(tmp_path):
 
 
 def test_owned_artist_needs_only_one_clip():
-    sh = FakeShazam(raw("boygenius", "Not Strong Enough", "the record"), raw("boygenius"))
-    a = make(sh, owned={artist_key("boygenius"): ["the record"]})
+    sh = FakeShazam(raw("Radiohead", "Everything In Its Right Place", "Kid A"), raw("Radiohead"))
+    a = make(sh, owned={artist_key("Radiohead"): ["Kid A"]})
     play(a, 2, level=0)
     found = play(a, 30)
-    assert [f.album.artist for f in found] == ["boygenius"]
+    assert [f.album.artist for f in found] == ["Radiohead"]
     assert sh.calls == 1                       # half the lookups, ~12 s sooner
 
 

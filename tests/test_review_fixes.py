@@ -111,7 +111,8 @@ def test_missing_cover_shows_placeholder_not_the_old_album():
                 yield np.zeros(hop, np.float32)
     d = Frames()
     app.run(Silence(), d, auto=Auto())
-    assert d.last.crop((0, 0, 32, 32)).tobytes() == app.placeholder_thumb().tobytes()
+    from vinyl.frame import Style, _cover   # the cover is drawn dimmed so the bars lead
+    assert d.last.crop((0, 0, 32, 32)).tobytes() == _cover(app.placeholder_thumb(), Style().cover_brightness).tobytes()
 
 
 def test_album_without_cover_is_retried_on_the_next_side():

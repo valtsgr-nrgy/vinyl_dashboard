@@ -6,6 +6,58 @@ import logging
 from pathlib import Path
 
 
+def style_from_args(a):
+    """--style preset, then any explicit look option on top."""
+    from dataclasses import replace
+    from .frame import STYLES
+    style = STYLES[a.style]
+    over = {k: v for k, v in {
+        "layout": a.layout, "bar_width": a.bar_width, "bar_gap": a.bar_gap, "mirror": a.mirror,
+        "gradient": a.gradient, "font": a.font, "peaks": a.peaks,
+        "cover_brightness": a.cover_brightness, "intro_secs": a.intro_secs}.items() if v is not None}
+    if over.get("bar_width") is not None and over["bar_width"] < 1:
+        raise SystemExit("--bar-width must be at least 1")
+    return replace(style, **over)
+
+
+def renderer_from_args(a):
+    """The view for --panel: StripRenderer (frame.Style options) or SquareRenderer (square options)."""
+    from .app import SquareRenderer, StripRenderer
+    if a.panel == "square":
+        from .square import SquareStyle
+        sq = SquareStyle(**{k: v for k, v in {
+            "overlay": a.overlay, "art_brightness": a.art_brightness, "strength": a.strength}.items()
+            if v is not None})
+        return SquareRenderer(sq, a.title_secs)
+    return StripRenderer(style_from_args(a), a.title_secs)
+
+
+def parse_latlon(v: str | None):
+    if not v:
+        return None
+    try:
+        lat, lon = (float(x) for x in v.split(","))
+    except ValueError:
+        raise SystemExit(f"--weather wants LAT,LON in degrees, e.g. 51.51,-0.13 (got {v!r})") from None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise SystemExit(f"--weather {v}: latitude must be -90..90 and longitude -180..180")
+    return lat, lon
+
+
+def idle_from_args(a, panel: str):
+    """IdleScreen (+ a started weather refresher) for run, or (None, None) without --auto-id."""
+    if not a.auto_id:
+        return None, None
+    from .app import IdleScreen
+    weather = None
+    ll = parse_latlon(a.weather)
+    if ll and a.idle == "clock":
+        from .ident import DATA
+        from .weather import Weather
+        weather = Weather(*ll, path=DATA / "weather.json").start()
+    return IdleScreen(panel, a.idle, weather, clock24=a.clock == "24"), weather
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="vinyl")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -14,11 +66,44 @@ def main() -> None:
     r.add_argument("--source", default="mic", help="mic[:device] | wav:<file> | alsa:<device> (default: mic)")
     r.add_argument("--display", default="emulator", help="emulator | matrix | gif:<file> (default: emulator)")
     r.add_argument("--cover", help="cover image to take the thumbnail and colours from")
-    r.add_argument("--title", help='e.g. "boygenius – the record"')
-    r.add_argument("--title-secs", type=float, default=20, help="show title for N s then hide; 0 = always")
+    r.add_argument("--title", help='e.g. "Radiohead - Kid A"')
+    r.add_argument("--title-secs", type=float,
+                   help="show title for N s then hide; 0 = always (default: strip 20, square 4)")
+    r.add_argument("--panel", choices=["strip", "square"], default="strip",
+                   help="strip: two 64x32 panels side by side (128x32, default); "
+                        "square: the same panels stacked (64x64), cover fills the screen")
     r.add_argument("--seconds", type=float, help="stop after N seconds")
     r.add_argument("--brightness", type=int, default=60, help="panel brightness 1-100")
     r.add_argument("-v", "--verbose", action="store_true", help="print levels every second")
+    look = r.add_argument_group("look (compare designs; defaults = the 2026-12-20 design)")
+    look.add_argument("--style", choices=["new", "classic"], default="new",
+                      help="preset: new (default) or classic (1 px bars, linear gradient, smooth font, "
+                           "cover always shown). Options below override the preset.")
+    look.add_argument("--layout", choices=["intro", "split", "full"],
+                      help="intro: cover + title first, then full-width bars; split: cover always; full: never")
+    look.add_argument("--bar-width", type=int, help="bar width in pixels (new: 2, classic: 1)")
+    look.add_argument("--bar-gap", type=int, help="gap between bars in pixels (default 1)")
+    look.add_argument("--mirror", action=argparse.BooleanOptionalAction, default=None,
+                      help="bars grow both ways from a centre line")
+    look.add_argument("--gradient", choices=["oklch", "linear"],
+                      help="oklch keeps colours vivid between the two album colours; linear can go grey")
+    look.add_argument("--font", choices=["pixel", "smooth"], help="pixel: 5x7 caps in 8 rows; smooth: 9 px in 11")
+    look.add_argument("--peaks", action=argparse.BooleanOptionalAction, default=None,
+                      help="peak caps that hold, then fall")
+    look.add_argument("--cover-brightness", type=float, help="0-1; the static cover, dimmed so bars lead")
+    look.add_argument("--intro-secs", type=float, help="intro layout: seconds the cover shows (default 20)")
+    idl = r.add_argument_group("idle screen (with --auto-id, once a side has ended)")
+    idl.add_argument("--idle", choices=["clock", "off"], default="clock",
+                     help="clock (default): time, date and, with --weather, a 3-day forecast; off: dark")
+    idl.add_argument("--weather", metavar="LAT,LON",
+                     help="forecast location, e.g. 51.51,-0.13 (Open-Meteo, no key, refreshed every 30 min)")
+    idl.add_argument("--clock", choices=["24", "12"], default="24", help="24-hour (default) or 12-hour time")
+    sq = r.add_argument_group("square look (--panel square)")
+    sq.add_argument("--overlay", choices=["sparkle", "glow", "none"],
+                    help="sparkle (default): treble twinkles over the cover; glow: cover brightens with "
+                         "the bass; none: cover only")
+    sq.add_argument("--art-brightness", type=float, help="0-1; the cover, dimmed so the music can lift it (0.7)")
+    sq.add_argument("--strength", type=float, help="overlay strength multiplier (default 1.0)")
     r.add_argument("--auto-id", action="store_true",
                    help="detect needle drops, identify via Shazam (2 clips must agree), swap the cover")
     r.add_argument("--on-dbfs", type=float,
@@ -49,6 +134,12 @@ def main() -> None:
     p.add_argument("--out", type=Path, default=Path("preview.png"))
 
     sub.add_parser("devices", help="list audio input devices (laptop mic)")
+
+    ip = sub.add_parser("idle", help="draw the idle screen once to a PNG (check layout and weather)")
+    ip.add_argument("--panel", choices=["strip", "square"], default="strip")
+    ip.add_argument("--weather", metavar="LAT,LON", help="fetch a real forecast; without it, a made-up one")
+    ip.add_argument("--clock", choices=["24", "12"], default="24")
+    ip.add_argument("--out", type=Path, default=Path("idle.png"))
 
     i = sub.add_parser("identify", help="hit-rate test: identify records via Shazam, fetch covers, log results")
     i.add_argument("--source", default="mic", help="mic[:device] | wav:<file> | alsa:<device> (default: mic)")
@@ -87,14 +178,21 @@ def main() -> None:
             if owned:
                 logging.getLogger("vinyl").info("%d artists in %s: one clip is enough for those",
                                                 len(owned), a.records)
+            from functools import partial
+            from .autoid import fetch_art
             auto = AutoID(src.sample_rate, recogniser=rec, detector=NeedleDrop(cfg),
+                          fetch=partial(fetch_art, size=64 if a.panel == "square" else 32),
                           cooldown_secs=a.cooldown_mins * 60, budget=budget, owned=owned, idle_secs=a.idle_secs,
                           record_dir=DATA / "clips" if a.record_clips else None)
+        idle, weather = idle_from_args(a, a.panel)
         try:
-            run(src, open_display(a.display, a.brightness), a.cover, a.title, a.title_secs, a.seconds, auto,
-                a.trace)
+            run(src, open_display(a.display, a.brightness, a.panel), a.cover, a.title, a.title_secs, a.seconds,
+                auto, a.trace, renderer=renderer_from_args(a), idle=idle)
         except AudioStopped as e:
             raise SystemExit(f"stopped: {e}") from None   # exit code 1, so systemd can restart it
+        finally:
+            if weather:
+                weather.close()
     elif a.cmd == "preview":
         from .preview import EXTS, sheet
         paths: list[Path] = []
@@ -106,6 +204,17 @@ def main() -> None:
         from .audio import open_source
         from .ident import session
         session(open_source(a.source), retries=a.retries, open_preview=not a.no_open)
+    elif a.cmd == "idle":
+        from datetime import datetime
+        from . import idle
+        from .preview import simulate
+        from .weather import fetch, upcoming
+        now = datetime.now()
+        ll = parse_latlon(a.weather)
+        days = upcoming(fetch(*ll), now.date()) if ll else idle.sample_days(now.date())
+        im = idle.render(a.panel, now, days, a.clock == "24")
+        simulate(im, diffused=False, scale=6).save(a.out)
+        print(f"wrote {a.out}" + ("" if ll else " (made-up forecast; add --weather LAT,LON for a real one)"))
     elif a.cmd == "devices":
         import sounddevice as sd
         print(sd.query_devices())

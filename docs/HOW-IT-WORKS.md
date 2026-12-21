@@ -13,9 +13,9 @@ the display.
 
 | File | Job |
 |---|---|
-| `app.py`, `cli.py` | the render loop and the `vinyl` command |
+| `app.py`, `cli.py` | the render loop and the `vinyl` command. The loop hands each frame to a renderer (`StripRenderer` or `SquareRenderer`); `IdleScreen` cross-fades to the clock when nothing is playing |
 | `audio.py` | audio in: WAV file, laptop microphone, or `arecord` on the Pi |
-| `spectrum.py` | sound to 47 bar heights |
+| `spectrum.py` | sound to bar heights (43 at full width; narrower layouts resample) |
 | `detect.py` | needle-drop and end-of-side detection, from levels alone |
 | `autoid.py` | clips, lookups and deciding when a match can be trusted |
 | `ident.py` | Shazam client, cover download, and the `vinyl identify` test |
@@ -23,8 +23,13 @@ the display.
 | `ratelimit.py` | lookup budget, remembered across restarts |
 | `collection.py` | reads `my-records.txt` |
 | `cover.py`, `palette.py` | cover to 32x32 thumbnail and LED-friendly colours |
-| `frame.py` | draws one 128x32 frame. Pure, so it's easy to test |
-| `display.py` | emulator, real panels or GIF |
+| `frame.py` | draws one 128x32 frame from a `Style` (layout, bar size, gradient, font, peak caps). Pure, so it's easy to test |
+| `colour.py` | OKLCH gradients: the colour between two album colours stays vivid instead of going grey |
+| `pixelfont.py` | a hand-drawn 5x7 uppercase font that stays crisp on LEDs |
+| `idle.py` | the idle screen: time, date and 3-day forecast for the strip or the square. Pure |
+| `weather.py` | Open-Meteo forecast on a background thread every 30 min, cached in `data/weather.json` |
+| `square.py` | the stacked 64x64 look: cover full screen, treble sparkle or bass glow, title that fades. Pure, like `frame.py` |
+| `display.py` | emulator, real panels or GIF; strip (128x32) or square (64x64, U-mapper) |
 | `preview.py` | the `vinyl preview` contact sheet |
 
 ![Made-up covers as they would look on the strip](images/covers.png)
@@ -92,7 +97,8 @@ Tip: start a few seconds into a track, not in the lead-in groove, and try a coup
 
 ## Ideas for later
 
-- Clock, weather and calendar when nothing is playing: hook in where `app.py` gets `album=None`
+- Calendar on the idle screen (next event, as a second page or only when one is close)
+- Night dimming on a schedule
 - Brightness by time of day
 - Filling `my-records.txt` from a Discogs collection
 - Wider bars, if the diffuser blurs them together

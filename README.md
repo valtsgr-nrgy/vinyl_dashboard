@@ -81,10 +81,61 @@ More on each step: [How it works](docs/HOW-IT-WORKS.md).
 
 | Option | What it does |
 |---|---|
-| `--title-secs 0` | keep the title showing all the time (default: hide after 20 s) |
+| `--panel square` | the same two panels **stacked** into a 64x64 square: the cover fills the screen, treble sparkles over it, title for 4 s (see below) |
+| `--title-secs 0` | keep the title showing all the time (default: hide after 20 s on the strip, 4 s on the square) |
+| `--layout intro\|split\|full` | `intro` (default): cover and title for 20 s, then bars across the full width. `split`: cover always. `full`: bars only |
+| `--mirror` | bars grow up and down from a centre line |
+| `--bar-width 2 --bar-gap 1` | bar size in LEDs (default 2 and 1: chunky bars survive a diffuser better) |
+| `--gradient oklch\|linear` | `oklch` (default) keeps the colours vivid between the album's two colours |
+| `--font pixel\|smooth`, `--no-peaks` | title font; turn off the peak caps |
+| `--style classic` | the original look (thin bars, smooth font, cover always shown), to compare |
 | `--display gif:out.gif --seconds 15` | record an animated GIF instead of opening the emulator |
 | `--brightness 40` | panel brightness, 1–100 (matters on real panels) |
 | `vinyl preview covers/ --out sheet.png` | contact sheet: how covers look as 32x32 LEDs |
+
+### Square option (`--panel square`)
+
+Stack the two 64x32 panels instead of putting them side by side, and the cover fills a 64x64 screen
+(about 16 x 16 cm). The music doesn't draw bars: treble makes random pixels flash to a brighter version
+of their own colour (`--overlay sparkle`, the default), or the whole cover brightens with the bass
+(`--overlay glow`). Pale and grey parts of a cover react less, so white borders don't flare.
+
+```bash
+vinyl run --panel square --source mic --cover cover.jpg --title "Radiohead - Kid A"
+vinyl run --panel square --source mic --auto-id          # dark until a needle drop, fades out after a side
+```
+
+| Option | What it does |
+|---|---|
+| `--overlay sparkle\|glow\|none` | what the music does to the cover |
+| `--strength 1.5` | stronger overlay (bare LEDs in a bright room) |
+| `--art-brightness 0.7` | the cover's brightness, leaving room for the music to lift it |
+
+On the Pi, the driver folds the two chained panels into a square with hzeller's `U-mapper`: mount the
+second panel rotated 180 degrees under the first. If the bottom half comes out upside down or swapped,
+flip that panel (or try `U-mapper;Rotate:180` in `display.py`). The emulator just shows one 64x64 panel.
+
+### Idle screen (clock and weather)
+
+With `--auto-id`, once a side has ended and the cover has been cleared (`--idle-secs`, default 20 s),
+the panel shows the time, the date and, if you give a location, a 3-day forecast (day, icon, high).
+A needle drop takes over again straight away. The same screen is drawn for the strip and the square.
+
+```bash
+vinyl run --source mic --auto-id --weather 51.51,-0.13          # your latitude,longitude
+vinyl idle --panel strip --out idle.png                         # draw it once to check (made-up forecast)
+vinyl idle --panel square --weather 51.51,-0.13 --out idle.png  # with the real forecast
+```
+
+| Option | What it does |
+|---|---|
+| `--weather LAT,LON` | forecast location; without it the idle screen shows time and date only |
+| `--clock 12` | 12-hour time (default 24) |
+| `--idle off` | dark instead of the clock |
+
+The forecast comes from [Open-Meteo](https://open-meteo.com) (free, no API key), refreshed every 30 minutes
+on a background thread and saved to `data/weather.json`, so the last forecast survives a restart or a
+Wi-Fi drop.
 
 ## Privacy and other services
 
@@ -92,6 +143,7 @@ With `--auto-id`, 10-second clips from your input are sent to Shazam through
 [ShazamIO](https://github.com/shazamio/ShazamIO), an **unofficial** client that could stop working at any
 time. With a microphone, that includes anything said nearby. Artist and track names are sometimes sent to
 Apple's iTunes search. Covers are downloaded for your own display and stay in `data/`, which git ignores.
+With `--weather`, your coordinates (rounded to about 1 km) go to Open-Meteo every 30 minutes.
 
 ## Licence
 

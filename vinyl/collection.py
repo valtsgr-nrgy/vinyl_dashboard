@@ -1,7 +1,7 @@
 """Records you own, from a plain text file (default: my-records.txt in the project folder).
 
     # one record per line: "Artist - Album" (album optional), lines starting with # are ignored
-    boygenius - the record
+    Radiohead - Kid A
     The Cranberries - Everybody Else Is Doing It, So Why Can't We?
     Madvillain
 

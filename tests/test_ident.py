@@ -10,12 +10,12 @@ from vinyl import ident
 SAMPLE = {  # trimmed shape of a Shazam match (made-up values)
     "track": {
         "key": "12345",
-        "title": "Not Strong Enough",
-        "subtitle": "boygenius",
+        "title": "Everything In Its Right Place",
+        "subtitle": "Radiohead",
         "images": {"coverart": "https://example.test/img/400x400cc.jpg",
                    "coverarthq": "https://example.test/img/400x400cc.jpg"},
         "sections": [{"type": "SONG", "metadata": [
-            {"title": "Album", "text": "the record"},
+            {"title": "Album", "text": "Kid A"},
             {"title": "Released", "text": "2023"}]}],
     }
 }
@@ -43,9 +43,9 @@ class FakeRecogniser:
 
 def test_parse_match():
     a = ident.parse(SAMPLE)
-    assert (a.artist, a.track, a.album) == ("boygenius", "Not Strong Enough", "the record")
-    assert a.slug == "boygenius-the-record"
-    assert a.title_line == "boygenius - the record"
+    assert (a.artist, a.track, a.album) == ("Radiohead", "Everything In Its Right Place", "Kid A")
+    assert a.slug == "radiohead-kid-a"
+    assert a.title_line == "Radiohead - Kid A"
 
 
 def test_parse_no_match_and_junk():
@@ -76,15 +76,15 @@ def test_session_logs_hit_and_miss(tmp_path, monkeypatch):
         return dest
     monkeypatch.setattr(ident, "download_cover", fake_download)
 
-    answers = iter(["boygenius", "y", "obscure 7 inch", "q"])
+    answers = iter(["Radiohead", "y", "obscure 7 inch", "q"])
     rec = FakeRecogniser([SAMPLE, {"matches": []}, {"matches": []}])  # 2nd record: miss + retry miss
     ident.session(FakeSource(), recogniser=rec, ask=lambda _: next(answers), open_preview=False)
 
     rows = list(csv.DictReader(open(tmp_path / "data" / "identify_log.csv")))
     assert [r["result"] for r in rows] == ["hit", "no_match"]
-    assert rows[0]["album"] == "the record"
-    assert (tmp_path / "data" / "covers" / "boygenius-the-record.jpg").exists()
-    assert (tmp_path / "data" / "identify" / "boygenius-the-record.png").exists()
+    assert rows[0]["album"] == "Kid A"
+    assert (tmp_path / "data" / "covers" / "radiohead-kid-a.jpg").exists()
+    assert (tmp_path / "data" / "identify" / "radiohead-kid-a.png").exists()
     assert len(list((tmp_path / "data" / "identify_raw").glob("*.json"))) >= 1  # raw kept for debugging
 
 

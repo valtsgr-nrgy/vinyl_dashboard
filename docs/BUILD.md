@@ -14,7 +14,7 @@
 | 5 V power supply for the panels, 4 A or more | See [Power](#power) |
 | USB audio input with line-in, e.g. Behringer UCA202 | The Pi has no audio input |
 | 3.5 mm splitter (1 male to 2 female) and a 3.5 mm to RCA cable | Sends the turntable to both the speakers and the Pi |
-| Smoked or opal acrylic, and a stand | Optional. Try the panels bare first |
+| A stand or frame | The author's build uses the panels bare, with no diffuser in front |
 
 You also need a turntable with a **line** output. This was designed around an Audio-Technica AT-LP60XBT,
 which has a built-in preamp with a PHONO/LINE switch. A turntable with only a phono output needs a
@@ -26,6 +26,19 @@ Adafruit's rule is 0.12 A per column of LEDs with everything white, which is abo
 This project lights far less: the cover's brightness is capped and the bars use every second column.
 A 4 A supply should do at `--brightness 40`. Choose 10 A if you want it brighter. Power the panels from
 their own supply, not from the Pi.
+
+The square option (below) lights the whole cover, not just bars: at full brightness that averages about
+a third of full white, roughly 5 A. Use a 10 A supply for the square, or keep `--brightness` at 40 or below
+on a 4 A one.
+
+### Square option: stack the panels
+
+The same two panels can be stacked into a 64x64 square (about 160 × 160 mm) and run with
+`vinyl run --panel square`: the cover fills the screen and treble sparkles over it. The driver's `U-mapper`
+folds the chain in half, so the wiring is the same as above, but **panel 2 goes under panel 1, rotated
+180 degrees** (its arrows point the other way). That also keeps the ribbon between them short. If the
+bottom half comes out upside down or swapped, rotate panel 2 or try `U-mapper;Rotate:180` in
+`vinyl/display.py`. Untested on real panels so far.
 
 ## Wiring
 
