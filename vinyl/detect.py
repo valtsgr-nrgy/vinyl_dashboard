@@ -5,7 +5,9 @@
 
 Thresholds follow the room (adaptive, the default):
     the detector keeps a running estimate of the noise floor, i.e. the level when nothing plays,
-    and sets  on = floor + 6 dB,  off = floor + 3 dB.
+    and sets  on = floor + 6 dB,  off = floor + 3 dB, or the room's median + 4 dB if that's higher
+    (always at least 1 dB under "on"). The floor is the room's quietest moments; its normal level can
+    sit 3 dB above that, and then a false start took a minute to end (laptop run, 2026-12-21).
 
     Idle: the floor tracks a low percentile of the last ~45 s, so it follows a louder or quieter room
     but a momentary dip (a car passing, the air-con cycling off) barely moves it.
@@ -13,7 +15,7 @@ Thresholds follow the room (adaptive, the default):
     it for floor_hold_secs. Before 2026-12-12 it fell towards any quieter moment within ~3 s, so one
     dip mid-side could pull "off" below the room's normal level and the side never ended (laptop test).
 
-    While playing, "quiet" is also relative to the music: off = max(floor + 3, music - 15 dB), where
+    While playing, "quiet" is also relative to the music: off = max(the above, music - 15 dB), where
     music is this side's median level. On the Pi's line-in (music ~-20, lifted needle ~-80) that puts
     "off" far above the noise; on a laptop mic it lets a room that got louder after the music stopped
     (people talking, a dishwasher) still count as quiet. A quiet passage within the music stays above it.
@@ -44,6 +46,8 @@ class DetectorConfig:
     adaptive: bool = True
     on_margin_db: float = 6.0       # adaptive: music = this far above the floor
     off_margin_db: float = 3.0      # adaptive: quiet = within this of the floor
+    room_margin_db: float = 4.0     # ...or within this of the room's median level
+    min_hysteresis_db: float = 1.0  # ...but "off" stays at least this far below "on"
     floor_cap_dbfs: float = -55.0   # starting floor is at most this, in case music is already playing
     floor_rise_secs: float = 20.0   # idle: floor follows a louder room up, slowly
     floor_fall_secs: float = 3.0    # floor follows a quieter level down at this rate (see hold below)
@@ -73,6 +77,7 @@ class NeedleDrop:
         self.state = "warmup" if c.adaptive else "idle"
         self.level: float | None = None   # smoothed dBFS
         self.floor = c.off_dbfs - c.off_margin_db
+        self.room = self.floor            # the room's typical (median) level, learned while idle
         self.music: float | None = None   # median level of this side so far (adaptive, playing)
         self._warm = 0.0                  # seconds of warm-up done
         self._warm_sum = 0.0
@@ -96,10 +101,21 @@ class NeedleDrop:
         c = self.cfg
         if not c.adaptive:
             return c.off_dbfs
-        base = self.floor + c.off_margin_db
+        base = self._quiet
         if self.state == "playing" and self.music is not None:
             return max(base, self.music - c.music_rel_db)
         return base
+
+    @property
+    def _quiet(self) -> float:
+        """Adaptive "quiet" level from the room alone, before the music-relative part."""
+        c = self.cfg
+        return min(self.on - c.min_hysteresis_db,
+                   max(self.floor + c.off_margin_db, self.room + c.room_margin_db))
+
+    def reject(self) -> None:
+        """The caller listened and it was the room, not a record: back to idle without waiting for gap_secs."""
+        self.state, self._above, self.music = "idle", 0.0, None
 
     def _sample(self, lv: float) -> None:
         """Every sample_secs: keep history for the idle floor percentile and the side's music median."""
@@ -107,7 +123,7 @@ class NeedleDrop:
         self._recent.append(lv)
         if self.state == "idle":
             self._idle_hist.append(lv)
-        elif self.state == "playing" and lv > self.floor + c.off_margin_db:   # gaps don't count as music
+        elif self.state == "playing" and lv > self._quiet:   # gaps don't count as music
             self._music_hist.append(lv)
             if len(self._music_hist) * c.sample_secs >= c.music_min_secs:
                 self.music = float(np.median(self._music_hist))
@@ -122,6 +138,7 @@ class NeedleDrop:
         if mid - lo > self.cfg.steady_db:
             return False
         self.state, self.floor, self._above, self.music = "idle", float(mid), 0.0, None
+        self.room = self.floor
         self._idle_hist.clear()            # the quieter room before this no longer applies
         return True
 
@@ -137,7 +154,7 @@ class NeedleDrop:
             self._warm += dt
             self._warm_sum += lv * dt
             if self._warm >= c.warmup_secs:
-                self.floor = min(self._warm_sum / self._warm, c.floor_cap_dbfs)
+                self.floor = self.room = min(self._warm_sum / self._warm, c.floor_cap_dbfs)
                 self.state = "idle"
             return None
 
@@ -151,14 +168,19 @@ class NeedleDrop:
         if c.adaptive:
             if self.state == "idle":
                 # Follow a low percentile of recent history, not each momentary dip.
-                target = float(np.percentile(self._idle_hist, c.floor_percentile)) if self._idle_hist else lv
+                target, mid = (map(float, np.percentile(self._idle_hist, (c.floor_percentile, 50)))
+                               if self._idle_hist else (lv, lv))
                 tc = c.floor_fall_secs if target < self.floor else c.floor_rise_secs
                 self.floor += min(1.0, dt / tc) * (target - self.floor)
+                tc = c.floor_fall_secs if mid < self.room else c.floor_rise_secs
+                self.room += min(1.0, dt / tc) * (mid - self.room)
             else:
                 # Playing: never up; down only after a sustained quieter level.
                 self._below = self._below + dt if lv < self.floor else 0.0
                 if self._below >= c.floor_hold_secs:
-                    self.floor += min(1.0, dt / c.floor_fall_secs) * (lv - self.floor)
+                    drop = min(1.0, dt / c.floor_fall_secs) * (lv - self.floor)
+                    self.floor += drop
+                    self.room += drop
 
         if self.state == "idle":
             self._above = self._above + dt if lv > self.on else 0.0

@@ -121,8 +121,8 @@ class SquareRenderer:
 
 class IdleScreen:
     """What shows when no record is on (with auto-ID): the clock + 3-day forecast, or dark ("off").
-    Takes over once the side has ended and auto-ID has cleared the album (--idle-secs); a needle
-    drop hands back at once. Cross-fades both ways. Redrawn only when the minute or forecast changes."""
+    Takes over once the side has ended and auto-ID has cleared the album (--idle-secs); AutoID.playing
+    (a needle drop plus ~10 s of steady music) hands back. Cross-fades both ways. Redrawn only when the minute or forecast changes."""
 
     TO_IDLE = 1.0     # alpha per second
     TO_MUSIC = 3.0
@@ -222,8 +222,7 @@ def run(source, display, cover_path: str | None = None, title: str | None = None
                 except OSError as e:      # disk full: keep the display running
                     log.warning("trace stopped: %s", e)
                     tracer = None
-            d = getattr(auto, "det", None)
-            playing = d.state == "playing" if d is not None else True
+            playing = auto.playing if auto else True
             music = view.render(levels, t, dt, playing)
             if idle is not None:
                 music = idle.mix(music, not playing and not view.has_album, dt)

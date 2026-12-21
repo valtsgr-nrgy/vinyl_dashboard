@@ -233,6 +233,7 @@ def test_render_loop_shows_placeholder_when_side_unidentified():
         def close(self):
             pass
         status = "playing"
+        playing = True
 
     cover_img = Image.new("RGB", (300, 300), (20, 160, 60))
     import tempfile, os

@@ -128,6 +128,10 @@ class _Auto:
     def __init__(self):
         self.det, self.i = _Det(), 0
 
+    @property
+    def playing(self):
+        return self.det.state == "playing"
+
     def feed(self, x):
         self.i += 1
         self.det.state = "playing" if 10 <= self.i < 60 else "idle"

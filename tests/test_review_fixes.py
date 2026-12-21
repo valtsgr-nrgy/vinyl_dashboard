@@ -96,6 +96,7 @@ class Frames:
 def test_missing_cover_shows_placeholder_not_the_old_album():
     class Auto:
         status = ""
+        playing = True
         answers = [Found(Album("A", "t", "a", ""), Image.new("RGB", (32, 32), (0, 0, 250)), app.default_palette()),
                    Found(Album("B", "t", "b", ""), None, None)]
 

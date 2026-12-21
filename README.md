@@ -65,6 +65,7 @@ vinyl run --source mic --auto-id -v
 Start it, then put a record on. What happens:
 
 1. **Needle drop:** about 1.5 s of music after silence. A knock or a cough doesn't count.
+   If the clip turns out to be mostly room noise, it isn't sent and the wait for a needle drop starts again.
 2. It skips 3 s of lead-in, records a 10 s clip and asks Shazam, without pausing the bars.
 3. A second clip follows. The cover, colours and title change only when **two clips agree on the
    artist**. One clip on its own can return a confident wrong match. After 4 clips with no agreement,
@@ -102,7 +103,7 @@ of their own colour (`--overlay sparkle`, the default), or the whole cover brigh
 
 ```bash
 vinyl run --panel square --source mic --cover cover.jpg --title "Radiohead - Kid A"
-vinyl run --panel square --source mic --auto-id          # dark until a needle drop, fades out after a side
+vinyl run --panel square --source mic --auto-id          # clock until a record plays, and again after a side
 ```
 
 | Option | What it does |
@@ -119,7 +120,7 @@ flip that panel (or try `U-mapper;Rotate:180` in `display.py`). The emulator jus
 
 With `--auto-id`, once a side has ended and the cover has been cleared (`--idle-secs`, default 20 s),
 the panel shows the time, the date and, if you give a location, a 3-day forecast (day, icon, high).
-A needle drop takes over again straight away. The same screen is drawn for the strip and the square.
+The clock gives way once it has heard about 10 s of steady music, so talking or a knock doesn't hide it. The same screen is drawn for the strip and the square.
 
 ```bash
 vinyl run --source mic --auto-id --weather 51.51,-0.13          # your latitude,longitude

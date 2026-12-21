@@ -48,11 +48,17 @@ levels it's using: `waiting for music (floor -56, on -50, off -53)`, `identifyin
 
 **It learns the room.** For the first second it measures the noise floor, then keeps tracking it
 whenever nothing is playing (a low percentile of the last 45 s, so a passing car doesn't move it).
-Music = floor + 6 dB, silence = floor + 3 dB. While a record plays, silence also means "15 dB below this
+Music = floor + 6 dB. Silence = floor + 3 dB, or the room's median level + 4 dB if that's higher (always
+below the music level). While a record plays, silence also means "15 dB below this
 side's typical level", so a room that got louder after the music stopped (people chatting) still counts
 as silence, while a quiet passage in the music doesn't. During music the floor only drops if the room
 stays quieter for 5 s or more. So it copes with a noisy room on the laptop mic and with the near-silent
 line-in on the Pi without any settings.
+
+**False starts.** A burst of talking can look like a needle drop. Two checks catch it: the clock stays up until
+90% of the last 10 s was above the music level, and a clip that is mostly room noise ends the side at once
+without a lookup, unless Shazam already recognised something on it.
+
 If the room gets louder for good (air conditioning) and that's mistaken for a record, it gives up after 4 clips,
 then learns the new level after about a minute of steady noise.
 To force fixed levels instead: `--on-dbfs -52` (silence is then 6 dB lower). `--gap-secs 12` sets the

@@ -17,6 +17,7 @@ The render loop calls feed() and poll() once per frame. Both return immediately:
 from __future__ import annotations
 
 import logging
+from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from functools import partial
@@ -83,6 +84,10 @@ def fetch_art(album: Album, size: int = cover.THUMB) -> Found:
     return Found(album, cover.thumbnail(src, size), palette.build(src))
 
 
+HEARD_SECS = 10.0      # the clock stays up until this much of a side...
+HEARD_SHARE = 0.9      # ...was above "on" for this share of the time: a record, not a voice or a knock
+
+
 class AutoID:
     def __init__(self, sample_rate: int, recogniser=None, detector: NeedleDrop | None = None,
                  skip_secs: float = 3.0, clip_secs: float = CLIP_SECONDS, max_clips: int = 4,
@@ -122,10 +127,34 @@ class AutoID:
         self.got = 0
         self.block_db: list[float] = []               # level of each block in the clip being recorded
         self.tentative = False                        # an unconfirmed match was put up for this side
+        self.heard = False                            # this side has sounded like sustained music
+        self._loud: deque[tuple[float, bool]] = deque()   # (secs, above "on") over the last HEARD_SECS
         self.side_t = self.t                          # when this side started
         self.sent = 0
         self.pending: list[Future] = []               # replaced on reset, so stale results are ignored
         self.matches: list[Album | None] = []
+
+    @property
+    def playing(self) -> bool:
+        """A record is on, as far as the display is concerned. Stricter than the detector's "playing", which
+        only takes 1.5 s of sound, so talking in a quiet room doesn't take the clock down."""
+        return self.det.state == "playing" and self.heard
+
+    def _listen(self, dbfs: float, dt: float) -> None:
+        if self.det.state != "playing" or self.heard:
+            return
+        self._loud.append((dt, dbfs > self.det.on))
+        total = sum(d for d, _ in self._loud)
+        while total - self._loud[0][0] >= HEARD_SECS:
+            total -= self._loud.popleft()[0]
+        if total >= HEARD_SECS - 1e-6:
+            self.heard = sum(d for d, loud in self._loud if loud) >= HEARD_SHARE * total
+
+    def _side_over(self) -> None:
+        # Identified side: allow time to flip it. Otherwise (a knock that looked like a needle drop,
+        # or a side we never confirmed) there's nothing worth keeping on screen.
+        self._clear_at = self.t + (self.idle_secs if self.confirmed else 0.0)
+        self._reset(active=False)
 
     @property
     def status(self) -> str:
@@ -158,12 +187,10 @@ class AutoID:
             self._reset(active=True)
         elif event == "stop":
             log.info("long silence: side over, waiting for the next needle drop")
-            # Identified side: allow time to flip it. Otherwise (a knock that looked like a needle drop,
-            # or a side we never confirmed) there's nothing worth keeping on screen.
-            self._clear_at = self.t + (self.idle_secs if self.confirmed else 0.0)
-            self._reset(active=False)
+            self._side_over()
         elif event == "noise":
             log.info("steady noise, not a record: learned the new room level (%.0f dBFS)", self.det.floor)
+        self._listen(float(dbfs), len(x) / self.sr)
         if self._clear_at is not None and self.t >= self._clear_at:
             log.info("nothing playing: back to the placeholder")
             self._clear_at = None
@@ -226,7 +253,12 @@ class AutoID:
             level = float(np.median(self.block_db))   # median: a knock or two doesn't make it music
             self.buf, self.got, self.block_db = [], 0, []
             if level < self.det.off:
-                log.info("clip skipped: mostly room noise (%.0f dBFS), recording another", level)
+                if not any(self.matches):      # nothing on this side was ever recognised: a false start
+                    log.info("not a record: mostly room noise (%.0f dBFS), waiting for the next needle drop", level)
+                    self.det.reject()
+                    self._side_over()
+                else:
+                    log.info("clip skipped: mostly room noise (%.0f dBFS), recording another", level)
                 return
             self.sent += 1
             self._clip_from = self.t + max(0.0, MIN_LOOKUP_GAP - self.clip_secs)
