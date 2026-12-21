@@ -3,9 +3,10 @@
 An LED strip for your turntable: a 32x32 pixel version of the album cover, and a live visualiser in that
 album's colours. Put a record on and it works out what's playing.
 
-![The strip with a made-up cover, title and moving bars](docs/images/demo.gif)
+![One side on the strip: clock, needle drop, cover and title, full-width bars, clock again](docs/images/demo.gif)
 
-*Simulated LEDs, test audio and a made-up cover.*
+*One side on the strip: the clock, a needle drop, the cover and title, bars across the full width, then the
+clock again. Simulated LEDs, test audio, a made-up cover and forecast; timings shortened.*
 
 **Status:** works on a laptop with a microphone and an on-screen emulator. The Raspberry Pi and LED panel
 code is written but **has not been tested on real hardware**. Contributions from anyone who builds it are
@@ -46,6 +47,9 @@ vinyl run --source wav:tests/fixtures/test_track.wav --cover tests/fixtures/cove
 
 The emulator opens at **http://localhost:8888**. Press Ctrl+C to stop. On macOS, allow your terminal to
 use the microphone when asked, or later in System Settings → Privacy & Security → Microphone.
+
+The images in this README come from `python tests/make_demo_images.py` (after the two commands above),
+which runs the real render loop on the test track with a scripted stand-in for auto-ID.
 
 ## Records you own
 
@@ -96,6 +100,8 @@ More on each step: [How it works](docs/HOW-IT-WORKS.md).
 
 ### Square option (`--panel square`)
 
+<img src="docs/images/demo-square.gif" width="256" alt="The same side on the square: the cover fills the screen and treble sparkles over it">
+
 Stack the two 64x32 panels instead of putting them side by side, and the cover fills a 64x64 screen
 (about 16 x 16 cm). The music doesn't draw bars: treble makes random pixels flash to a brighter version
 of their own colour (`--overlay sparkle`, the default), or the whole cover brightens with the bass
@@ -117,6 +123,8 @@ second panel rotated 180 degrees under the first. If the bottom half comes out u
 flip that panel (or try `U-mapper;Rotate:180` in `display.py`). The emulator just shows one 64x64 panel.
 
 ### Idle screen (clock and weather)
+
+![The idle screen on the strip and the square: time, date and a 3-day forecast](docs/images/idle.png)
 
 With `--auto-id`, once a side has ended and the cover has been cleared (`--idle-secs`, default 20 s),
 the panel shows the time, the date and, if you give a location, a 3-day forecast (day, icon, high).
