@@ -11,8 +11,14 @@ my-covers/
 my-records.txt
 *.csv
 CLAUDE.md
+.claude/
+docs/build-log.md
 docs/vinyl-context.md
 docs/previews/
+Spotify Extended Streaming History/
+my_spotify_data*/
+Streaming_History_*.json
+purchase-list.md
 
 # Generated
 tests/fixtures/
